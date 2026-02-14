@@ -3,27 +3,238 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clash Royale - Browser Edition</title>
+  <title>Clash Royale 3D</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      background: #1a1a2e;
+      background: #0a0a1a;
+      overflow: hidden;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      user-select: none;
+    }
+    canvas { display: block; }
+
+    /* ---- HUD overlay ---- */
+    #hud {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Timer */
+    #timer-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
       display: flex;
       justify-content: center;
       align-items: center;
-      min-height: 100vh;
-      overflow: hidden;
+      gap: 18px;
+      padding: 10px 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.75) 0%, transparent 100%);
+      pointer-events: none;
+      z-index: 10;
     }
-    #game-container {
-      border: 2px solid #444;
-      border-radius: 8px;
+    #timer {
+      font-size: 30px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 2px 8px #000;
+      letter-spacing: 2px;
+    }
+    #timer.overtime { color: #ff4444; animation: pulse 0.5s infinite alternate; }
+    #overtime-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ff6666;
+      text-shadow: 0 1px 4px #000;
+      display: none;
+    }
+    #score {
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffd700;
+      text-shadow: 0 1px 6px #000;
+    }
+
+    /* Elixir bar */
+    #elixir-wrap {
+      width: 90%;
+      max-width: 480px;
+      margin: 0 auto 6px;
+      height: 20px;
+      background: #1a1a2e;
+      border-radius: 10px;
       overflow: hidden;
-      box-shadow: 0 0 30px rgba(0,0,0,0.5);
+      border: 2px solid #555;
+      position: relative;
+    }
+    #elixir-fill {
+      height: 100%;
+      width: 50%;
+      background: linear-gradient(90deg, #7c3aed, #c084fc);
+      border-radius: 8px;
+      transition: width 0.12s linear;
+    }
+    #elixir-text {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 1px 3px #000;
+    }
+
+    /* Cards */
+    #card-tray {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      padding: 6px 0 14px;
+      pointer-events: auto;
+    }
+    .card {
+      width: 82px;
+      height: 105px;
+      background: linear-gradient(145deg, #1e293b, #334155);
+      border: 2px solid #fbbf24;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+      position: relative;
+    }
+    .card:hover:not(.disabled) {
+      transform: translateY(-8px);
+      box-shadow: 0 8px 24px rgba(251,191,36,0.35);
+    }
+    .card.disabled {
+      opacity: 0.35;
+      border-color: #555;
+      cursor: not-allowed;
+    }
+    .card-icon {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.2);
+    }
+    .card-name {
+      font-size: 10px;
+      font-weight: 700;
+      color: #e2e8f0;
+      text-align: center;
+      line-height: 1.1;
+    }
+    .card-cost {
+      font-size: 15px;
+      font-weight: 900;
+      color: #c084fc;
+    }
+    .card-hotkey {
+      position: absolute;
+      top: 3px; right: 6px;
+      font-size: 9px;
+      color: #666;
+      font-weight: 600;
+    }
+
+    /* Overlay */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.78);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      backdrop-filter: blur(4px);
+    }
+    #overlay.hidden { display: none; }
+    #overlay-title {
+      font-size: 44px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 4px 16px #000;
+      margin-bottom: 10px;
+    }
+    #overlay-sub {
+      font-size: 18px;
+      color: #bbb;
+      margin-bottom: 28px;
+    }
+    #overlay-btn {
+      font-size: 24px;
+      font-weight: 800;
+      color: #ffd700;
+      background: #2a2a3e;
+      border: 2px solid #ffd700;
+      border-radius: 12px;
+      padding: 14px 44px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    #overlay-btn:hover { background: #444; transform: scale(1.05); }
+
+    /* Top buttons */
+    #top-buttons {
+      position: fixed;
+      top: 10px; right: 14px;
+      display: flex; gap: 8px;
+      z-index: 15;
+    }
+    .top-btn {
+      font-size: 22px;
+      cursor: pointer;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid #555;
+      border-radius: 8px;
+      padding: 4px 10px;
+      color: #fff;
+      transition: background 0.15s;
+    }
+    .top-btn:hover { background: rgba(255,255,255,0.15); }
+
+    @keyframes pulse {
+      from { opacity: 1; }
+      to { opacity: 0.5; }
     }
   </style>
 </head>
 <body>
-  <div id="game-container"></div>
+  <!-- Top HUD -->
+  <div id="timer-bar">
+    <span id="score">👑 0 — 0 👑</span>
+    <span id="timer">3:00</span>
+    <span id="overtime-label">⚡ SUDDEN DEATH ⚡</span>
+  </div>
+
+  <div id="top-buttons">
+    <button class="top-btn" id="btn-sound">🔊</button>
+    <button class="top-btn" id="btn-pause">⏸</button>
+  </div>
+
+  <!-- Bottom HUD -->
+  <div id="hud">
+    <div id="elixir-wrap">
+      <div id="elixir-fill"></div>
+      <div id="elixir-text">⚡ 5 / 10</div>
+    </div>
+    <div id="card-tray"></div>
+  </div>
+
+  <!-- Overlay -->
+  <div id="overlay">
+    <div id="overlay-title">⚔️ CLASH ROYALE 3D ⚔️</div>
+    <div id="overlay-sub">Click BATTLE to start</div>
+    <button id="overlay-btn">BATTLE!</button>
+  </div>
+
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
